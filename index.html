@@ -1,58 +1,94 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>document.cookie Read Demo — Lab Only</title>
+<title>Greetings Monitor — HTB CTF</title>
 <style>
-  body{font:14px/1.5 system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem}
-  pre{background:#111;color:#0f0;padding:1rem;overflow:auto;border-radius:6px}
-  button{padding:.4rem .8rem;margin-right:.5rem}
+  body { font-family: monospace; background:#0d1117; color:#c9d1d9; margin:0; padding:20px; }
+  h1 { color:#58a6ff; }
+  #log { background:#161b22; border:1px solid #30363d; border-radius:6px;
+         padding:12px; max-height:70vh; overflow-y:auto; }
+  .entry { padding:4px 0; border-bottom:1px solid #21262d;
+           white-space:pre-wrap; word-break:break-word; }
+  .ts { color:#8b949e; }
+  .alert { color:#f0883e; }
+  .prompt { color:#a371f7; }
+  .confirm { color:#3fb950; }
+  .console { color:#79c0ff; }
+  .error { color:#f85149; }
+  .result { color:#8b949e; }
 </style>
 </head>
 <body>
-<h1>document.cookie Read Demo</h1>
-<p><strong>Lab use only.</strong> Demonstrates what injected JavaScript can and
-cannot read. This page makes <em>no network requests</em> — everything stays in
-your browser.</p>
+  <h1>🛰️ Greetings Monitor</h1>
+  <p>Every dialog, console message, and error produced by <code>greetings.js</code> is captured below.</p>
+  <div id="log"></div>
 
-<h2>1. What this origin exposes to script</h2>
-<pre id="out">…</pre>
-<p>On a normally configured site this is empty, because session cookies carry
-<code>HttpOnly</code>.</p>
+  <!-- 1) Install the monitor FIRST -->
+  <script>
+    (function () {
+      const logEl = document.getElementById('log');
+      function log(type, label, message, extra) {
+        const div = document.createElement('div');
+        div.className = 'entry ' + type;
+        const ts = new Date().toISOString().substr(11, 12);
+        let text = `[${ts}] [${label}] ${message}`;
+        if (extra !== undefined) text += `\n    → ${JSON.stringify(extra)}`;
+        div.textContent = text;
+        logEl.appendChild(div);
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+      window.__ctfLog = log;   // expose for greetings.js if you want
 
-<h2>2. Set a deliberately readable demo cookie</h2>
-<button id="set">Set demo cookie (no HttpOnly)</button>
-<button id="clear">Clear it</button>
-<pre id="out2">…</pre>
+      // --- dialogs ---
+      const _alert = window.alert;
+      window.alert = function (msg) {
+        log('alert', 'ALERT', String(msg));
+        return _alert.call(window, msg);
+      };
 
-<h2>3. Why this doesn't cross origins</h2>
-<p>This script runs on <code id="origin"></code>. Injected into a page on a
-different origin it could still only read <em>that</em> origin's cookies — the
-browser enforces same-origin policy, not the script. There is no client-side
-trick around it.</p>
+      const _prompt = window.prompt;
+      window.prompt = function (msg, def) {
+        log('prompt', 'PROMPT', String(msg) + (def !== undefined ? ` (default: ${def})` : ''));
+        const result = _prompt.call(window, msg, def);
+        log('result', 'PROMPT RESULT', result === null ? 'null (cancelled)' : String(result));
+        return result;
+      };
 
-<script>
-  const out  = document.getElementById('out');
-  const out2 = document.getElementById('out2');
-  document.getElementById('origin').textContent = location.origin;
+      const _confirm = window.confirm;
+      window.confirm = function (msg) {
+        log('confirm', 'CONFIRM', String(msg));
+        const result = _confirm.call(window, msg);
+        log('result', 'CONFIRM RESULT', result);
+        return result;
+      };
 
-  // The only sink in this file: write to the DOM.
-  // In a lab you'd swap this single line for a request to a listener you
-  // control on 127.0.0.1 (e.g. `python3 -m http.server` and read the log).
-  function show() {
-    out.textContent = 'document.cookie = ' + JSON.stringify(document.cookie);
-  }
+      // --- console ---
+      ['log','info','warn','error','debug'].forEach(function (m) {
+        const orig = console[m];
+        console[m] = function () {
+          const args = Array.prototype.map.call(arguments, function (a) {
+            try { return typeof a === 'object' ? JSON.stringify(a) : String(a); }
+            catch (e) { return String(a); }
+          });
+          log('console', 'console.' + m, args.join(' '));
+          return orig.apply(console, arguments);
+        };
+      });
 
-  document.getElementById('set').onclick = () => {
-    document.cookie = 'demo_session=LAB_ONLY_VALUE; path=/; SameSite=Lax';
-    out2.textContent = 'document.cookie = ' + JSON.stringify(document.cookie);
-  };
-  document.getElementById('clear').onclick = () => {
-    document.cookie = 'demo_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
-    out2.textContent = 'document.cookie = ' + JSON.stringify(document.cookie);
-  };
+      // --- errors ---
+      window.addEventListener('error', function (e) {
+        log('error', 'JS ERROR', e.message + ' @ ' + e.filename + ':' + e.lineno);
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        log('error', 'PROMISE', String(e.reason));
+      });
 
-  show();
-</script>
+      log('console', 'MONITOR', 'Monitor initialized. Loading greetings.js …');
+    })();
+  </script>
+
+  <!-- 2) Load greetings.js AFTER the monitor is installed -->
+  <script src="greetings.js"></script>
 </body>
 </html>
