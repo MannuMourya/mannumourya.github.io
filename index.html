@@ -1,3 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>document.cookie Read Demo — Lab Only</title>
+<style>
+  body{font:14px/1.5 system-ui,sans-serif;max-width:760px;margin:2rem auto;padding:0 1rem}
+  pre{background:#111;color:#0f0;padding:1rem;overflow:auto;border-radius:6px}
+  button{padding:.4rem .8rem;margin-right:.5rem}
+</style>
+</head>
+<body>
+<h1>document.cookie Read Demo</h1>
+<p><strong>Lab use only.</strong> Demonstrates what injected JavaScript can and
+cannot read. This page makes <em>no network requests</em> — everything stays in
+your browser.</p>
+
+<h2>1. What this origin exposes to script</h2>
+<pre id="out">…</pre>
+<p>On a normally configured site this is empty, because session cookies carry
+<code>HttpOnly</code>.</p>
+
+<h2>2. Set a deliberately readable demo cookie</h2>
+<button id="set">Set demo cookie (no HttpOnly)</button>
+<button id="clear">Clear it</button>
+<pre id="out2">…</pre>
+
+<h2>3. Why this doesn't cross origins</h2>
+<p>This script runs on <code id="origin"></code>. Injected into a page on a
+different origin it could still only read <em>that</em> origin's cookies — the
+browser enforces same-origin policy, not the script. There is no client-side
+trick around it.</p>
+
 <script>
-alert(document.domain);
+  const out  = document.getElementById('out');
+  const out2 = document.getElementById('out2');
+  document.getElementById('origin').textContent = location.origin;
+
+  // The only sink in this file: write to the DOM.
+  // In a lab you'd swap this single line for a request to a listener you
+  // control on 127.0.0.1 (e.g. `python3 -m http.server` and read the log).
+  function show() {
+    out.textContent = 'document.cookie = ' + JSON.stringify(document.cookie);
+  }
+
+  document.getElementById('set').onclick = () => {
+    document.cookie = 'demo_session=LAB_ONLY_VALUE; path=/; SameSite=Lax';
+    out2.textContent = 'document.cookie = ' + JSON.stringify(document.cookie);
+  };
+  document.getElementById('clear').onclick = () => {
+    document.cookie = 'demo_session=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    out2.textContent = 'document.cookie = ' + JSON.stringify(document.cookie);
+  };
+
+  show();
 </script>
+</body>
+</html>
